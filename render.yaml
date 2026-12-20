@@ -1,0 +1,36 @@
+# Render blueprint: the app on Render's free plan, with the database on Neon.
+# Steps: docs/DEPLOYMENT.md
+services:
+  - type: web
+    name: finsight
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      # Asked for when the blueprint is created
+      - key: DB_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # The username and password are part of DB_URL
+      - key: DB_USERNAME
+        value: ""
+      - key: DB_PASSWORD
+        value: ""
+      # Close unused connections, so the free database can sleep and save its monthly hours
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "5"
+      - key: SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE
+        value: "0"
+      - key: SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT
+        value: "30000"
+      # Each check wakes the database for a few minutes
+      - key: RECURRING_INTERVAL_MINUTES
+        value: "60"
+      # Render is behind Cloudflare, which puts the visitor's address here. Sign-in limits need it.
+      - key: SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER
+        value: CF-Connecting-IP
