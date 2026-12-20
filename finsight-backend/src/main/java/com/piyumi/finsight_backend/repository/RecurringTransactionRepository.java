@@ -22,6 +22,13 @@ public interface RecurringTransactionRepository extends JpaRepository<RecurringT
             """)
     List<Long> findDueIds(LocalDate today);
 
+    @EntityGraph(attributePaths = "user")
+    @Query("""
+            select r from RecurringTransaction r
+            where r.active = true and r.nextDate = :date and (r.remaining is null or r.remaining > 0)
+            """)
+    List<RecurringTransaction> findActiveOn(LocalDate date);
+
     // Both lock the row, so one date can never be added twice
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from RecurringTransaction r where r.id = :id")

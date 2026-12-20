@@ -17,6 +17,27 @@ async function store(key, response) {
   return response;
 }
 
+self.addEventListener("push", (event) => {
+  const { title, body, link } = event.data.json();
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, {
+      body, icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", data: { link },
+    }),
+    // An open app updates its bell
+    self.clients.matchAll({ type: "window" }).then((all) => all.forEach((c) => c.postMessage("notification"))),
+  ]));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.link ?? "/", location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then(async ([open]) => {
+    if (!open) return self.clients.openWindow(url);
+    await open.focus();
+    return open.navigate(url);
+  }));
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);

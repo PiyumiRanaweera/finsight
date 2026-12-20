@@ -76,6 +76,16 @@ jobs:
             -H 'Origin: http://localhost:8088' -H 'Content-Type: application/json' \
             -d '{"email":"ci@example.com","password":"password123","fullName":"CI"}'
 
+      - name: Check the single-container image used by Render
+        run: |
+          docker build -t finsight-single .
+          docker run -d --name single --network finsight_default --memory 512m -p 8089:10000 -e PORT=10000 \
+            -e "DB_URL=jdbc:postgresql://db:5432/finsight?user=postgres&password=$DB_PASSWORD" \
+            -e DB_USERNAME= -e DB_PASSWORD= -e JWT_SECRET finsight-single
+          timeout 120 sh -c 'until curl -fs http://localhost:8089/actuator/health/liveness; do sleep 1; done'
+          curl -fsS http://localhost:8089/budgets | grep -q FinSight
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8089/api/me)" = 401
+
       - name: Show logs
         if: failure()
-        run: docker compose logs
+        run: docker compose logs; docker logs single

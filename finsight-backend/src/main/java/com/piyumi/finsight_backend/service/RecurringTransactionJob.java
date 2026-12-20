@@ -21,8 +21,8 @@ public class RecurringTransactionJob {
     private final RecurringTransactionService recurringService;
     private final Clock clock;
 
-    /** Also runs at start-up. Often enough that today's entries are there soon after midnight. */
-    @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.MINUTES)
+    /** Also runs at start-up. The interval is how long after midnight today's entries may take to appear. */
+    @Scheduled(fixedDelayString = "${app.recurring.interval-minutes}", timeUnit = TimeUnit.MINUTES)
     public void addDueTransactions() {
         for (Long id : recurringRepository.findDueIds(LocalDate.now(clock))) {
             try {

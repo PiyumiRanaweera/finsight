@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import toast from "../utils/toast";
-import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, Sparkles } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Bell, Plus, ReceiptText, Sparkles } from "lucide-react";
 import client from "../api/client";
 import { errorMessage } from "../api/errors";
 import { useAuth } from "../context/AuthContext";
@@ -44,7 +44,7 @@ function Insights({ period }) {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { version, openTransaction, period, setPeriod } = useOutletContext();
+  const { version, openTransaction, period, setPeriod, unread } = useOutletContext();
 
   const fetchAll = useCallback(async () => {
     const [summary, byCategory, budget, recent] = await Promise.all([
@@ -73,6 +73,13 @@ export default function Dashboard() {
         </div>
         <div className="flex items-center gap-2 lg:hidden">
           <Link to="/assistant" aria-label="Assistant" className="grid size-11 place-items-center rounded-full border border-line bg-card text-accent-ink"><Sparkles size={20} /></Link>
+          <Link to="/notifications" aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
+            className="relative grid size-11 place-items-center rounded-full border border-line bg-card text-accent-ink">
+            <Bell size={20} />
+            {unread > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-semibold text-white">{unread > 9 ? "9+" : unread}</span>
+            )}
+          </Link>
           <Link to="/profile" aria-label="Profile" className="grid size-11 place-items-center rounded-full bg-hero text-sm font-semibold text-white">{initials(user?.fullName)}</Link>
         </div>
       </header>

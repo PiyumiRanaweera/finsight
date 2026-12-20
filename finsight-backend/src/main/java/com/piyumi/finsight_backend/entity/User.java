@@ -31,6 +31,18 @@ public class User {
     @Column(precision = 12, scale = 2)
     private BigDecimal monthlyBudget; // for all spending; null = not set
 
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean notifyBills = true;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean notifyBudgets = true;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean notifyDaily = false;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

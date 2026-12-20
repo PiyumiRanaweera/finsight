@@ -14,6 +14,7 @@ import Dashboard from "./pages/Dashboard";
 import Goals from "./pages/Goals";
 import Login from "./pages/Login";
 import More from "./pages/More";
+import Notifications from "./pages/Notifications";
 import Profile from "./pages/Profile";
 import Recurring from "./pages/Recurring";
 import Register from "./pages/Register";
@@ -61,6 +62,7 @@ export default function App() {
               <Route path="/goals" element={<Goals />} />
               <Route path="/categories" element={<Categories />} />
               <Route path="/assistant" element={<Assistant />} />
+              <Route path="/notifications" element={<Notifications />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/more" element={<More />} />
