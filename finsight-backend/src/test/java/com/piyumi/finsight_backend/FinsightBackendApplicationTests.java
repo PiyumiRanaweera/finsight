@@ -1,10 +1,8 @@
 package com.piyumi.finsight_backend;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class FinsightBackendApplicationTests {
+class FinsightBackendApplicationTests extends IntegrationTestBase {
 
 	@Test
 	void contextLoads() {

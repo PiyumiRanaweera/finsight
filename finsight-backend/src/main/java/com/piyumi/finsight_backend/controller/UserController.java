@@ -1,5 +1,6 @@
 package com.piyumi.finsight_backend.controller;
 
+import com.piyumi.finsight_backend.dto.AuthResponse;
 import com.piyumi.finsight_backend.dto.ChangePasswordRequest;
 import com.piyumi.finsight_backend.dto.UpdateProfileRequest;
 import com.piyumi.finsight_backend.service.UserService;
@@ -30,9 +31,8 @@ public class UserController {
     }
 
     @PostMapping("/change-password")
-    public ResponseEntity<Void> changePassword(Authentication auth,
+    public ResponseEntity<AuthResponse> changePassword(Authentication auth,
                                                @Valid @RequestBody ChangePasswordRequest request) {
-        userService.changePassword(auth.getName(), request);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(userService.changePassword(auth.getName(), request));
     }
 }

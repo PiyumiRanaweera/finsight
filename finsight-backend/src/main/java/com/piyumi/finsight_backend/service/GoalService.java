@@ -41,9 +41,6 @@ public class GoalService {
     }
 
     public GoalResponse addMoney(String email, Long id, BigDecimal amount) {
-        if (amount == null || amount.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
-        }
         Goal goal = findOwned(email, id);
         goal.setSavedAmount(goal.getSavedAmount().add(amount));
         goalRepository.save(goal);

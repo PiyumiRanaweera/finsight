@@ -40,6 +40,10 @@ public class Transaction {
     private Category category; // nullable — uncategorized is allowed (AI fills this later!)
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    private Account account; // optional
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 

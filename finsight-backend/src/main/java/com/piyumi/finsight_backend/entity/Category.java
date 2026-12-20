@@ -20,6 +20,14 @@ public class Category {
     @Column(nullable = false)
     private String name;
 
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Transaction.Type type = Transaction.Type.EXPENSE;
+
+    @Column(length = 30)
+    private String icon; // the frontend's icon key; null = chosen from the name
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;

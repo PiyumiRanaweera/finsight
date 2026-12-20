@@ -1,5 +1,10 @@
 package com.piyumi.finsight_backend.service;
 
+import com.piyumi.finsight_backend.dto.ChatRequest;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.TreeMap;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.piyumi.finsight_backend.dto.CategoryResponse;
 import com.piyumi.finsight_backend.entity.Transaction;
@@ -21,11 +26,14 @@ public class AiService {
     private final GeminiService geminiService;
     private final CategoryService categoryService;
     private final TransactionRepository transactionRepository;
+    private final ObjectMapper objectMapper;
+    private final Clock clock;
 
-    public String suggestCategory(String email, String description) {
-        List<String> categoryNames = categoryService.getAll(email).stream()
-                .map(CategoryResponse::name)
-                .toList();
+    // Keeps the prompt (and its cost) bounded for very active accounts
+    private static final int MAX_PROMPT_TRANSACTIONS = 500;
+
+    public String suggestCategory(String email, String description, Transaction.Type type) {
+        List<String> categoryNames = categoryNames(email, type);
 
         if (categoryNames.isEmpty()) return null;
 
@@ -46,19 +54,10 @@ public class AiService {
     public String monthlyInsights(String email, int year, int month) {
         YearMonth ym = YearMonth.of(year, month);
         List<Transaction> txs = transactionRepository
-                .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDesc(
+                .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDescIdDesc(
                         email, ym.atDay(1), ym.atEndOfMonth());
 
         if (txs.isEmpty()) return "No transactions this month to analyze.";
-
-        String txSummary = txs.stream()
-                .map(t -> "%s | %s | LKR %s | %s".formatted(
-                        t.getTransactionDate(),
-                        t.getType(),
-                        t.getAmount(),
-                        t.getDescription()
-                                + (t.getCategory() != null ? " [" + t.getCategory().getName() + "]" : "")))
-                .collect(Collectors.joining("\n"));
 
         String prompt = """
                 You are a friendly personal finance advisor in Sri Lanka (currency LKR).
@@ -66,19 +65,21 @@ public class AiService {
                 insights about their spending patterns. Be specific with numbers.
                 Keep the whole response under 150 words. Use a warm, encouraging tone.
                 Do not use markdown formatting, just plain text with line breaks.
+                Use the exact totals below instead of adding amounts up yourself.
+
+                Totals:
+                %s
 
                 Transactions for %s %d:
                 %s
-                """.formatted(ym.getMonth(), year, txSummary);
+                """.formatted(totals(txs), ym.getMonth(), year, list(txs));
 
         return geminiService.generate(prompt);
     }
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> scanReceipt(String email, String base64Image, String mimeType) {
-        List<String> categoryNames = categoryService.getAll(email).stream()
-                .map(CategoryResponse::name)
-                .toList();
+        List<String> categoryNames = categoryNames(email, Transaction.Type.EXPENSE);
 
         String prompt = """
                 You are a receipt-reading assistant. Extract information from this receipt image.
@@ -93,14 +94,10 @@ public class AiService {
                 - Reply with the JSON object and absolutely nothing else
                 """.formatted(String.join(", ", categoryNames));
 
-        String raw = geminiService.generateWithImage(prompt, base64Image, mimeType);
-
-        // Defensive cleanup: strip markdown fences if the model disobeys
-        String cleaned = raw.replaceAll("```json", "").replaceAll("```", "").trim();
+        String raw = geminiService.generateJsonWithImage(prompt, base64Image, mimeType);
 
         try {
-            ObjectMapper mapper = new ObjectMapper();
-            Map<String, Object> parsed = mapper.readValue(cleaned, Map.class);
+            Map<String, Object> parsed = objectMapper.readValue(raw, Map.class);
 
             // Validate the category against the user's real list
             Object category = parsed.get("category");
@@ -114,45 +111,73 @@ public class AiService {
         }
     }
 
-    public String chat(String email, String question, List<Map<String, String>> history) {
-        // Build the user's financial context (last 3 months)
-        YearMonth now = YearMonth.now();
+    public String chat(String email, String question, List<ChatRequest.Message> history) {
+        // The user's financial context: the last 3 months
+        LocalDate today = LocalDate.now(clock);
+        YearMonth now = YearMonth.from(today);
         List<Transaction> txs = transactionRepository
-                .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDesc(
+                .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDescIdDesc(
                         email, now.minusMonths(2).atDay(1), now.atEndOfMonth());
 
-        String txContext = txs.isEmpty()
-                ? "No transactions in the last 3 months."
-                : txs.stream()
-                    .map(t -> "%s | %s | LKR %s | %s%s".formatted(
-                            t.getTransactionDate(), t.getType(), t.getAmount(),
-                            t.getDescription(),
-                            t.getCategory() != null ? " [" + t.getCategory().getName() + "]" : ""))
-                    .collect(Collectors.joining("\n"));
-
-        String historyContext = history == null || history.isEmpty() ? "" :
-                history.stream()
-                        .map(m -> m.get("role") + ": " + m.get("content"))
-                        .collect(Collectors.joining("\n"));
+        String historyContext = history == null ? "" : history.stream()
+                .map(m -> m.role() + ": " + m.content())
+                .collect(Collectors.joining("\n"));
 
         String prompt = """
                 You are FinSight's financial assistant for a user in Sri Lanka (currency LKR).
-                Answer the user's question using ONLY the transaction data below.
+                Today is %s.
+                Answer the user's question using ONLY the data below.
+                For totals, use the exact figures under "Totals" instead of adding amounts up yourself.
                 Be specific with numbers. Be concise (under 120 words). Warm, helpful tone.
                 Plain text only, no markdown.
                 If the question cannot be answered from the data, say so honestly.
                 If the question is unrelated to personal finance, politely decline and
                 say you can only help with their finances.
 
-                User's transactions (last 3 months):
+                Totals (last 3 months):
+                %s
+
+                User's transactions, newest first:
                 %s
 
                 Conversation so far:
                 %s
 
                 User's question: %s
-                """.formatted(txContext, historyContext, question);
+                """.formatted(today, totals(txs), list(txs), historyContext, question);
 
         return geminiService.generate(prompt);
+    }
+
+    /** Language models are unreliable at arithmetic, so the sums are done here. */
+    static String totals(List<Transaction> txs) {
+        Map<String, BigDecimal> totals = new TreeMap<>();
+        for (Transaction t : txs) {
+            String key = YearMonth.from(t.getTransactionDate()) + " | " + t.getType();
+            totals.merge(key + " | ALL", t.getAmount(), BigDecimal::add);
+            totals.merge(key + " | " + categoryName(t), t.getAmount(), BigDecimal::add);
+        }
+        return totals.isEmpty() ? "None" : totals.entrySet().stream()
+                .map(e -> e.getKey() + " | LKR " + e.getValue())
+                .collect(Collectors.joining("\n"));
+    }
+
+    private static String list(List<Transaction> txs) {
+        return txs.isEmpty() ? "No transactions." : txs.stream()
+                .limit(MAX_PROMPT_TRANSACTIONS)
+                .map(t -> "%s | %s | LKR %s | %s [%s]".formatted(t.getTransactionDate(), t.getType(),
+                        t.getAmount(), t.getDescription(), categoryName(t)))
+                .collect(Collectors.joining("\n"));
+    }
+
+    private List<String> categoryNames(String email, Transaction.Type type) {
+        return categoryService.getAll(email).stream()
+                .filter(c -> type == null || c.type() == type)
+                .map(CategoryResponse::name)
+                .toList();
+    }
+
+    private static String categoryName(Transaction t) {
+        return t.getCategory() != null ? t.getCategory().getName() : "Uncategorized";
     }
 }

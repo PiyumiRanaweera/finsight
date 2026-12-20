@@ -1,5 +1,9 @@
 package com.piyumi.finsight_backend.exception;
 
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import java.time.DateTimeException;
 import com.piyumi.finsight_backend.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +67,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(ErrorResponse.of(503, "AI_UNAVAILABLE",
                         "The AI service is currently unavailable. Please try again later."));
+    }
+
+    // Unknown paths and wrong methods are the caller's mistake, not a server error
+    @ExceptionHandler({NoResourceFoundException.class, HttpRequestMethodNotSupportedException.class,
+            MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> handleBadRoute(Exception ex) {
+        HttpStatus status = HttpStatus.valueOf(
+                ((org.springframework.web.ErrorResponse) ex).getStatusCode().value());
+        return ResponseEntity.status(status)
+                .body(ErrorResponse.of(status.value(), status.name(), status.getReasonPhrase()));
+    }
+
+    // ?month=13
+    @ExceptionHandler(DateTimeException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidDate(DateTimeException ex) {
+        return ResponseEntity.badRequest()
+                .body(ErrorResponse.of(400, "INVALID_PARAMETER", "Invalid date"));
     }
 
     // 6. Safety net — anything we didn't anticipate

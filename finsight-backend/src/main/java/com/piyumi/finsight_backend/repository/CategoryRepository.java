@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface CategoryRepository extends JpaRepository<Category, Long> {
-    List<Category> findByUserEmail(String email);
+    List<Category> findByUserEmailOrderById(String email);
     Optional<Category> findByIdAndUserEmail(Long id, String email);
     boolean existsByNameAndUserEmail(String name, String email);
 }

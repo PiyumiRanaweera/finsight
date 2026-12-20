@@ -1,2 +1,93 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Every colour in the app is one of these. Components never need dark: variants. */
+:root {
+  --page: #f4f6f8;
+  --card: #ffffff;
+  --ink: #101828;
+  --muted: #5b6678;
+  --line: #e2e7ee;
+  --accent: #2457d6;       /* filled buttons and bars */
+  --accent-ink: #2457d6;   /* accent-coloured text and icons */
+  --accent-soft: #eaf0fe;
+  --hero: #0e1b33;
+  --pos: #0b7a55;
+  --neg: #c4321f;
+  --warn: #9a6200;
+  --series-income: #0e9f6e;
+  --series-expense: #2457d6;
+  /* chart slices, checked together for colour-blind readers */
+  --slice-1: #257de0;
+  --slice-2: #f47230;
+  --slice-3: #00b894;
+  --slice-4: #f2a600;
+  --slice-5: #ee7fac;
+  --slice-other: #98a2b3;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: #0b1018;
+  --card: #141b26;
+  --ink: #edf1f7;
+  --muted: #9aa6b8;
+  --line: #263245;
+  --accent: #3565e0;
+  --accent-ink: #8fb0ff;
+  --accent-soft: #1b2a4a;
+  --hero: #17264a;
+  --pos: #45cf9b;
+  --neg: #ff8f7e;
+  --warn: #f0b656;
+  --series-income: #199e70;
+  --series-expense: #4c7df5;
+  --slice-1: #338ced;
+  --slice-2: #e76624;
+  --slice-3: #00a888;
+  --slice-4: #d28e05;
+  --slice-5: #e24d8b;
+  --slice-other: #667085;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-hero: var(--hero);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-warn: var(--warn);
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  button, label, select, [role="button"] { cursor: pointer; touch-action: manipulation; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+}
+
+@utility input {
+  /* 16px text: anything smaller makes iPhones zoom in when the field is focused */
+  @apply w-full min-h-12 rounded-xl border border-line bg-card px-4 text-base text-ink placeholder:text-muted;
+}
+
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+@utility animate-sheet { animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Taps go through messages. A tap on one would also pause its timer, with no way to resume on a phone. */
+.toasts * { pointer-events: none !important; }

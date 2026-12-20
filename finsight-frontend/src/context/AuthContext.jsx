@@ -1,40 +1,45 @@
 import { createContext, useContext, useState } from "react";
-import client from "../api/client";
+import client, { clearSession, saveSession } from "../api/client";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem("user");
-    return saved ? JSON.parse(saved) : null;
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
   });
 
-  const login = async (email, password) => {
-    const { data } = await client.post("/auth/login", { email, password });
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify({ email: data.email, fullName: data.fullName }));
+  const startSession = (data) => {
+    saveSession(data);
     setUser({ email: data.email, fullName: data.fullName });
-    localStorage.setItem("refreshToken", data.refreshToken);
+  };
+
+  const login = async (email, password) => {
+    startSession((await client.post("/auth/login", { email, password })).data);
   };
 
   const register = async (email, password, fullName) => {
-    const { data } = await client.post("/auth/register", { email, password, fullName });
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify({ email: data.email, fullName: data.fullName }));
-    setUser({ email: data.email, fullName: data.fullName });
-    localStorage.setItem("refreshToken", data.refreshToken);
+    startSession((await client.post("/auth/register", { email, password, fullName })).data);
+  };
+
+  const updateName = (fullName) => {
+    const updated = { ...user, fullName };
+    localStorage.setItem("user", JSON.stringify(updated));
+    setUser(updated);
   };
 
   const logout = async () => {
-    try { await client.post("/auth/logout"); } catch { /* best effort */ }
-    localStorage.removeItem("token");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
+    const refreshToken = localStorage.getItem("refreshToken");
+    clearSession();
     setUser(null);
+    try { await client.post("/auth/logout", { refreshToken }); } catch { /* best effort */ }
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, login, register, logout, startSession, updateName }}>
       {children}
     </AuthContext.Provider>
   );

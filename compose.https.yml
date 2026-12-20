@@ -1,0 +1,20 @@
+# Adds automatic HTTPS for a server with a domain name:
+#   docker compose -f compose.yml -f compose.https.yml up -d --build
+services:
+  frontend:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to frontend:8080
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

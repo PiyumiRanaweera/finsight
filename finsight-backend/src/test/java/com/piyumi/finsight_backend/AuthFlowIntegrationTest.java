@@ -57,7 +57,7 @@ class AuthFlowIntegrationTest extends IntegrationTestBase {
         ResponseEntity<String> response =
                 rest.getForEntity("/api/me", String.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

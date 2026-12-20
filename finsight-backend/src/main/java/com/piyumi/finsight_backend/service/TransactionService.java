@@ -1,11 +1,15 @@
 package com.piyumi.finsight_backend.service;
 
+import com.piyumi.finsight_backend.repository.TransactionRepository.CategoryTotal;
+import com.piyumi.finsight_backend.repository.TransactionRepository.DailyTotal;
+import java.time.Clock;
+import java.util.stream.Collectors;
 import com.piyumi.finsight_backend.dto.TransactionRequest;
 import com.piyumi.finsight_backend.dto.TransactionResponse;
+import com.piyumi.finsight_backend.entity.Account;
 import com.piyumi.finsight_backend.entity.Category;
 import com.piyumi.finsight_backend.entity.Transaction;
 import com.piyumi.finsight_backend.entity.User;
-import com.piyumi.finsight_backend.repository.CategoryRepository;
 import com.piyumi.finsight_backend.repository.TransactionRepository;
 import com.piyumi.finsight_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,25 +31,27 @@ import java.util.Map;
 public class TransactionService {
 
     private final TransactionRepository transactionRepository;
-    private final CategoryRepository categoryRepository;
+    private final CategoryService categoryService;
+    private final AccountService accountService;
     private final UserRepository userRepository;
+    private final Clock clock;
 
     public List<TransactionResponse> getAll(String email, Integer year, Integer month) {
         List<Transaction> transactions;
         if (year != null && month != null) {
             YearMonth ym = YearMonth.of(year, month);
             transactions = transactionRepository
-                    .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDesc(
+                    .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDescIdDesc(
                             email, ym.atDay(1), ym.atEndOfMonth());
         } else {
-            transactions = transactionRepository.findByUserEmailOrderByTransactionDateDesc(email);
+            transactions = transactionRepository.findByUserEmailOrderByTransactionDateDescIdDesc(email);
         }
         return transactions.stream().map(this::toResponse).toList();
     }
 
     public TransactionResponse create(String email, TransactionRequest request) {
         User user = userRepository.findByEmail(email).orElseThrow();
-        Category category = resolveCategory(email, request.categoryId());
+        Category category = categoryService.resolve(email, request.categoryId());
 
         Transaction tx = Transaction.builder()
                 .amount(request.amount())
@@ -53,6 +59,7 @@ public class TransactionService {
                 .description(request.description())
                 .transactionDate(request.transactionDate())
                 .category(category)
+                .account(accountService.resolve(email, request.accountId()))
                 .user(user)
                 .build();
         transactionRepository.save(tx);
@@ -66,7 +73,8 @@ public class TransactionService {
         tx.setType(request.type());
         tx.setDescription(request.description());
         tx.setTransactionDate(request.transactionDate());
-        tx.setCategory(resolveCategory(email, request.categoryId()));
+        tx.setCategory(categoryService.resolve(email, request.categoryId()));
+        tx.setAccount(accountService.resolve(email, request.accountId()));
         transactionRepository.save(tx);
         return toResponse(tx);
     }
@@ -79,121 +87,92 @@ public class TransactionService {
 
     public Map<String, Object> getSummary(String email, int year, int month) {
         YearMonth ym = YearMonth.of(year, month);
-        List<Transaction> txs = transactionRepository
-                .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDesc(
-                        email, ym.atDay(1), ym.atEndOfMonth());
+        List<DailyTotal> totals = transactionRepository.dailyTotals(email, ym.atDay(1), ym.atEndOfMonth());
 
-        BigDecimal income = txs.stream()
-                .filter(t -> t.getType() == Transaction.Type.INCOME)
-                .map(Transaction::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal expenses = txs.stream()
-                .filter(t -> t.getType() == Transaction.Type.EXPENSE)
-                .map(Transaction::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Opening balance: everything that happened BEFORE this month
-        List<Transaction> priorTxs = transactionRepository
-                .findByUserEmailAndTransactionDateBefore(email, ym.atDay(1));
-        BigDecimal openingBalance = priorTxs.stream()
-                .map(t -> t.getType() == Transaction.Type.INCOME
-                        ? t.getAmount() : t.getAmount().negate())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
+        BigDecimal income = sum(totals, Transaction.Type.INCOME);
+        BigDecimal expenses = sum(totals, Transaction.Type.EXPENSE);
         BigDecimal monthlyNet = income.subtract(expenses);
-        BigDecimal closingBalance = openingBalance.add(monthlyNet);
+        BigDecimal openingBalance = transactionRepository.balanceBefore(email, ym.atDay(1));
 
         Map<String, BigDecimal> byCategory = new HashMap<>();
-        txs.stream()
-                .filter(t -> t.getType() == Transaction.Type.EXPENSE)
-                .forEach(t -> {
-                    String name = t.getCategory() != null ? t.getCategory().getName() : "Uncategorized";
-                    byCategory.merge(name, t.getAmount(), BigDecimal::add);
-                });
+        transactionRepository.totalsByCategory(email, Transaction.Type.EXPENSE, ym.atDay(1), ym.atEndOfMonth())
+                .forEach(c -> byCategory.merge(c.category(), c.total(), BigDecimal::add));
 
         Map<String, Object> result = new HashMap<>();
         result.put("income", income);
         result.put("expenses", expenses);
         result.put("balance", monthlyNet);          // kept for compatibility
         result.put("openingBalance", openingBalance);
-        result.put("closingBalance", closingBalance);
+        result.put("closingBalance", openingBalance.add(monthlyNet));
         result.put("byCategory", byCategory);
         return result;
     }
 
+    /** Totals per category, largest first, for one month or (without a month) the whole year. */
+    public List<CategoryTotal> getByCategory(String email, Transaction.Type type, int year, Integer month) {
+        YearMonth first = YearMonth.of(year, month != null ? month : 1);
+        YearMonth last = month != null ? first : YearMonth.of(year, 12);
+        return transactionRepository.totalsByCategory(email, type, first.atDay(1), last.atEndOfMonth());
+    }
+
+    /** Running balance for each day, starting from the balance carried into the month. */
     public List<Map<String, Object>> getDailyBalances(String email, int year, int month) {
         YearMonth ym = YearMonth.of(year, month);
-        List<Transaction> txs = transactionRepository
-                .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDesc(
-                        email, ym.atDay(1), ym.atEndOfMonth());
-
-        // Sum per day: income positive, expense negative
-        Map<Integer, BigDecimal> perDay = new HashMap<>();
-        for (Transaction t : txs) {
-            int day = t.getTransactionDate().getDayOfMonth();
-            BigDecimal signed = t.getType() == Transaction.Type.INCOME
-                    ? t.getAmount() : t.getAmount().negate();
-            perDay.merge(day, signed, BigDecimal::add);
+        Map<LocalDate, BigDecimal> perDay = new HashMap<>();
+        for (DailyTotal t : transactionRepository.dailyTotals(email, ym.atDay(1), ym.atEndOfMonth())) {
+            perDay.merge(t.date(),
+                    t.type() == Transaction.Type.INCOME ? t.total() : t.total().negate(),
+                    BigDecimal::add);
         }
 
-        // Running balance across the month
         List<Map<String, Object>> result = new ArrayList<>();
-        BigDecimal running = BigDecimal.ZERO;
+        BigDecimal running = transactionRepository.balanceBefore(email, ym.atDay(1));
         for (int day = 1; day <= ym.lengthOfMonth(); day++) {
-            running = running.add(perDay.getOrDefault(day, BigDecimal.ZERO));
-            Map<String, Object> point = new HashMap<>();
-            point.put("day", day);
-            point.put("balance", running);
-            result.add(point);
+            running = running.add(perDay.getOrDefault(ym.atDay(day), BigDecimal.ZERO));
+            result.add(Map.of("day", day, "balance", running));
         }
         return result;
     }
 
     public List<Map<String, Object>> getMonthlyTrend(String email) {
+        YearMonth current = YearMonth.now(clock);
+        YearMonth first = current.minusMonths(5);
+        Map<YearMonth, List<DailyTotal>> byMonth = transactionRepository
+                .dailyTotals(email, first.atDay(1), current.atEndOfMonth()).stream()
+                .collect(Collectors.groupingBy(t -> YearMonth.from(t.date())));
+
         List<Map<String, Object>> result = new ArrayList<>();
-        YearMonth current = YearMonth.now();
-
-        for (int i = 5; i >= 0; i--) {
-            YearMonth ym = current.minusMonths(i);
-            List<Transaction> txs = transactionRepository
-                    .findByUserEmailAndTransactionDateBetweenOrderByTransactionDateDesc(
-                            email, ym.atDay(1), ym.atEndOfMonth());
-
-            BigDecimal income = txs.stream()
-                    .filter(t -> t.getType() == Transaction.Type.INCOME)
-                    .map(Transaction::getAmount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            BigDecimal expenses = txs.stream()
-                    .filter(t -> t.getType() == Transaction.Type.EXPENSE)
-                    .map(Transaction::getAmount)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-            Map<String, Object> point = new HashMap<>();
-            point.put("month", ym.getMonth().toString().substring(0, 3)); // "FEB"
-            point.put("income", income);
-            point.put("expenses", expenses);
-            result.add(point);
+        for (YearMonth ym = first; !ym.isAfter(current); ym = ym.plusMonths(1)) {
+            List<DailyTotal> totals = byMonth.getOrDefault(ym, List.of());
+            result.add(Map.of(
+                    "month", ym.getMonth().toString().substring(0, 3), // "FEB"
+                    "income", sum(totals, Transaction.Type.INCOME),
+                    "expenses", sum(totals, Transaction.Type.EXPENSE)));
         }
         return result;
     }
 
-    private Category resolveCategory(String email, Long categoryId) {
-        if (categoryId == null) return null;
-        return categoryRepository.findByIdAndUserEmail(categoryId, email)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid category"));
+    private static BigDecimal sum(List<DailyTotal> totals, Transaction.Type type) {
+        return totals.stream()
+                .filter(t -> t.type() == type)
+                .map(DailyTotal::total)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private TransactionResponse toResponse(Transaction tx) {
+        Category category = tx.getCategory();
+        Account account = tx.getAccount();
         return new TransactionResponse(
                 tx.getId(),
                 tx.getAmount(),
                 tx.getType(),
                 tx.getDescription(),
                 tx.getTransactionDate(),
-                tx.getCategory() != null ? tx.getCategory().getId() : null,
-                tx.getCategory() != null ? tx.getCategory().getName() : null
+                category != null ? category.getId() : null,
+                category != null ? category.getName() : null,
+                category != null ? category.getIcon() : null,
+                account != null ? account.getId() : null,
+                account != null ? account.getName() : null
         );
     }
 }

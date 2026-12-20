@@ -1,5 +1,7 @@
 package com.piyumi.finsight_backend.service;
 
+import com.piyumi.finsight_backend.dto.AuthResponse;
+import org.springframework.transaction.annotation.Transactional;
 import com.piyumi.finsight_backend.dto.ChangePasswordRequest;
 import com.piyumi.finsight_backend.dto.UpdateProfileRequest;
 import com.piyumi.finsight_backend.entity.User;
@@ -20,10 +22,11 @@ public class UserService {
     private final UserRepository userRepository;
     private final TransactionRepository transactionRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthService authService;
 
     public Map<String, Object> getProfile(String email) {
         User user = userRepository.findByEmail(email).orElseThrow();
-        long txCount = transactionRepository.findByUserEmailOrderByTransactionDateDesc(email).size();
+        long txCount = transactionRepository.countByUserEmail(email);
         return Map.of(
                 "id", user.getId(),
                 "email", user.getEmail(),
@@ -40,11 +43,14 @@ public class UserService {
         return getProfile(email);
     }
 
-    public void changePassword(String email, ChangePasswordRequest request) {
+    /** Changing the password signs out every other device. */
+    @Transactional
+    public AuthResponse changePassword(String email, ChangePasswordRequest request) {
         User user = userRepository.findByEmail(email).orElseThrow();
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+            // Not 401: the caller is signed in, and 401 would make the client refresh its session
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
         }
         if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "New password must be different from the current one");
@@ -52,5 +58,6 @@ public class UserService {
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        return authService.replaceAllSessions(user);
     }
 }

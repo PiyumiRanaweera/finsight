@@ -7,9 +7,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public record TransactionRequest(
-        @NotNull @Positive BigDecimal amount,
+        @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal amount,
         @NotNull Transaction.Type type,
         @NotBlank @Size(max = 255) String description,
         @NotNull LocalDate transactionDate,
-        Long categoryId // optional
+        Long categoryId, // optional
+        Long accountId // optional
 ) {}

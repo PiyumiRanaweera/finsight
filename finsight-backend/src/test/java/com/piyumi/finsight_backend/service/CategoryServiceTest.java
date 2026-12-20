@@ -4,7 +4,9 @@ import com.piyumi.finsight_backend.dto.CategoryRequest;
 import com.piyumi.finsight_backend.dto.CategoryResponse;
 import com.piyumi.finsight_backend.entity.Category;
 import com.piyumi.finsight_backend.entity.User;
+import com.piyumi.finsight_backend.repository.BudgetRepository;
 import com.piyumi.finsight_backend.repository.CategoryRepository;
+import com.piyumi.finsight_backend.repository.TransactionRepository;
 import com.piyumi.finsight_backend.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +32,12 @@ class CategoryServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    @Mock
+    private BudgetRepository budgetRepository;
+
     @InjectMocks
     private CategoryService categoryService;
 
@@ -39,7 +47,7 @@ class CategoryServiceTest {
         when(userRepository.findByEmail("piyumi@test.com"))
                 .thenReturn(Optional.of(User.builder().email("piyumi@test.com").build()));
 
-        CategoryResponse response = categoryService.create("piyumi@test.com", new CategoryRequest("Food"));
+        CategoryResponse response = categoryService.create("piyumi@test.com", new CategoryRequest("Food", null, null));
 
         assertThat(response.name()).isEqualTo("Food");
         verify(categoryRepository).save(any(Category.class));
@@ -47,10 +55,13 @@ class CategoryServiceTest {
 
     @Test
     void create_rejectsDuplicateName() {
-        // TODO: you write this one!
-        // Arrange: mock existsByNameAndUserEmail to return true
-        // Act + Assert: assertThatThrownBy ... ResponseStatusException, message "Category already exists"
-        // Bonus: verify save is never called
+        when(categoryRepository.existsByNameAndUserEmail("Food", "piyumi@test.com")).thenReturn(true);
+
+        assertThatThrownBy(() -> categoryService.create("piyumi@test.com", new CategoryRequest("Food", null, null)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Category already exists");
+
+        verify(categoryRepository, never()).save(any());
     }
 
     @Test
@@ -66,9 +77,14 @@ class CategoryServiceTest {
 
     @Test
     void delete_throwsNotFoundForOtherUsersCategory() {
-        // TODO: you write this one!
-        // Arrange: findByIdAndUserEmail returns Optional.empty()
-        // Act + Assert: expect ResponseStatusException with "Category not found"
-        // (This test PROVES your IDOR protection — user A can't delete user B's data)
+        when(categoryRepository.findByIdAndUserEmail(1L, "stranger@test.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> categoryService.delete("stranger@test.com", 1L))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Category not found");
+
+        // Nothing belonging to the real owner may change
+        verify(categoryRepository, never()).delete(any());
+        verifyNoInteractions(transactionRepository, budgetRepository);
     }
 }

@@ -1,5 +1,6 @@
 package com.piyumi.finsight_backend.controller;
 
+import com.piyumi.finsight_backend.dto.AddMoneyRequest;
 import com.piyumi.finsight_backend.dto.GoalRequest;
 import com.piyumi.finsight_backend.dto.GoalResponse;
 import com.piyumi.finsight_backend.service.GoalService;
@@ -36,8 +37,8 @@ public class GoalController {
     @PostMapping("/{id}/add")
     public ResponseEntity<GoalResponse> addMoney(Authentication auth,
                                                  @PathVariable Long id,
-                                                 @RequestBody Map<String, BigDecimal> body) {
-        return ResponseEntity.ok(goalService.addMoney(auth.getName(), id, body.get("amount")));
+                                                 @Valid @RequestBody AddMoneyRequest request) {
+        return ResponseEntity.ok(goalService.addMoney(auth.getName(), id, request.amount()));
     }
 
     @DeleteMapping("/{id}")
