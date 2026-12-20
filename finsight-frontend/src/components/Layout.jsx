@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChartColumn, ChartPie, House, Menu, Plus, ReceiptText, Repeat, Settings, Sparkles, Tag, Target, Wallet } from "lucide-react";
+import { Bell, CalendarDays, ChartColumn, ChartPie, House, Menu, Plus, ReceiptText, Repeat, Settings, Sparkles, Tag, Target, Wallet } from "lucide-react";
+import client from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { sync } from "../utils/push";
 import { initials } from "../utils/format";
 import ErrorBoundary from "./ErrorBoundary";
 import { Logo } from "./icons";
 import { thisMonth } from "./MonthStepper";
+import NotificationPrompt from "./NotificationPrompt";
 import TransactionSheet from "./TransactionSheet";
 import { Button } from "./ui";
 
@@ -20,11 +23,12 @@ const SIDEBAR = [
   { path: "/accounts", label: "Accounts", icon: Wallet },
   { path: "/categories", label: "Categories", icon: Tag },
   { path: "/assistant", label: "Assistant", icon: Sparkles },
+  { path: "/notifications", label: "Notifications", icon: Bell },
   { path: "/settings", label: "Settings", icon: Settings },
 ];
 
 const TABS = [
-  { path: "/", label: "Home", icon: House, covers: ["/"] },
+  { path: "/", label: "Home", icon: House, covers: ["/", "/notifications"] },
   { path: "/transactions", label: "Activity", icon: ReceiptText, covers: ["/transactions", "/calendar", "/charts"] },
   null, // the Add button
   { path: "/budgets", label: "Plan", icon: ChartPie, covers: ["/budgets", "/goals", "/recurring"] },
@@ -35,15 +39,39 @@ export default function Layout() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
-  // null = closed, or what TransactionSheet starts with: {} = new. ?add=1 comes from the home screen shortcut.
-  const [sheet, setSheet] = useState(() => (params.has("add") ? {} : null));
+  const [sheet, setSheet] = useState(null); // null = closed, or what TransactionSheet starts with: {} = new
+  const [unread, setUnread] = useState(0);
   const [version, setVersion] = useState(0); // goes up whenever transactions change, so pages reload
   const [period, setPeriod] = useState(thisMonth); // shared, so the chosen month follows you between pages
   const [messages, setMessages] = useState([]); // kept here so the chat survives switching tabs
 
   useEffect(() => {
-    if (params.has("add")) setParams({}, { replace: true });
+    // ?add=1 comes from the home screen shortcut and the daily reminder
+    if (!params.has("add")) return;
+    setSheet({});
+    setParams({}, { replace: true });
   }, [params, setParams]);
+
+  const countUnread = useCallback(() => {
+    client.get("/notifications/unread").then(({ data }) => setUnread(data.count), () => { /* only a badge */ });
+  }, []);
+  const markRead = useCallback(() => setUnread(0), []);
+
+  useEffect(countUnread, [countUnread, pathname]);
+
+  useEffect(() => {
+    // A budget alert is written just after the transaction is saved
+    if (version === 0) return;
+    const timer = setTimeout(countUnread, 1500);
+    return () => clearTimeout(timer);
+  }, [countUnread, version]);
+
+  useEffect(() => {
+    void sync();
+    const worker = navigator.serviceWorker;
+    worker?.addEventListener("message", countUnread);
+    return () => worker?.removeEventListener("message", countUnread);
+  }, [countUnread]);
 
   useEffect(() => {
     // Braces matter: newer browsers return a promise here, which React would call as a cleanup
@@ -58,6 +86,8 @@ export default function Layout() {
     setPeriod,
     messages,
     setMessages,
+    unread,
+    markRead,
   };
 
   return (
@@ -74,6 +104,7 @@ export default function Layout() {
               className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium ${
                 pathname === path ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-ink"}`}>
               <Icon size={20} /> {label}
+              {path === "/notifications" && unread > 0 && <span className="ml-auto rounded-full bg-accent px-2 text-xs leading-5 font-semibold text-white">{unread}</span>}
             </Link>
           ))}
         </nav>
@@ -115,6 +146,7 @@ export default function Layout() {
         </div>
       </nav>
 
+      {!sheet && <NotificationPrompt />}
       {sheet && <TransactionSheet tx={sheet} onClose={() => setSheet(null)} onSaved={context.changed} />}
     </div>
   );

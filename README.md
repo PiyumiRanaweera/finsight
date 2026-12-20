@@ -26,6 +26,7 @@ issue → feature branch → PR → CI checks → merge.
 - **📊 Charts** — spending or income by category for any month or year, balance by day, 6-month income/expense comparison
 - **📅 Calendar** — what came in and went out each day; tap a day to see or add its transactions
 - **🏦 Accounts & transfers** — bank, cash, savings, cards and loans with live balances and net worth; transfers never count as income or spending
+- **🔔 Notifications** — bill reminders, budget alerts and an optional daily reminder, in the app and as encrypted push messages that arrive while it's closed; asked for after signing in, and disconnected on sign-out
 - **🔁 Recurring transactions** — rent, bills, subscriptions and salary added automatically on their dates, with pause and end options; catches up after server downtime without adding anything twice
 - **📸 Receipt scanning** — snap a photo, Gemini AI vision extracts amount, merchant, date & category automatically
 - **📄 CSV bank statement import** — signed amounts, DR/CR markers or debit/credit columns; duplicates are flagged and every row can be corrected before saving; AI categorizes them all in a single batched call

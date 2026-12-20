@@ -11,10 +11,18 @@ export function saveSession(data) {
   localStorage.setItem("user", JSON.stringify({ email: data.email, fullName: data.fullName }));
 }
 
+export const PUSH_CHOICE = "notifications"; // see utils/push.js
+
 export function clearSession() {
   localStorage.removeItem("token");
   localStorage.removeItem("refreshToken");
   localStorage.removeItem("user");
+  localStorage.removeItem(PUSH_CHOICE);
+  // Whoever uses this device next must not see the last person's messages
+  navigator.serviceWorker?.getRegistration()
+    .then((registration) => registration?.pushManager?.getSubscription())
+    .then((subscription) => subscription?.unsubscribe())
+    .catch(() => {});
 }
 
 client.interceptors.request.use((config) => {

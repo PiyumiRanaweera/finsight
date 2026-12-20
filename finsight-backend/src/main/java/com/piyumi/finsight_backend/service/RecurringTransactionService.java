@@ -10,6 +10,7 @@ import com.piyumi.finsight_backend.repository.RecurringTransactionRepository;
 import com.piyumi.finsight_backend.repository.TransactionRepository;
 import com.piyumi.finsight_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,7 @@ public class RecurringTransactionService {
     private final CategoryService categoryService;
     private final AccountService accountService;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public List<RecurringResponse> getAll(String email) {
         return recurringRepository.findByUserEmailOrderByNextDateAscIdAsc(email).stream()
@@ -96,6 +98,7 @@ public class RecurringTransactionService {
                     .build());
             if (r.getRemaining() != null) r.setRemaining(r.getRemaining() - 1);
             r.moveToNextDate();
+            events.publishEvent(new SpendingChanged(r.getUser().getEmail()));
         }
     }
 

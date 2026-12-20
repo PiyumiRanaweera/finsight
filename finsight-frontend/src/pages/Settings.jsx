@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import { Download } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
-import { Button, Card, PageHeader } from "../components/ui";
+import NotificationSettings from "../components/NotificationSettings";
+import { Button, Card, PageHeader, Switch } from "../components/ui";
 import { getInstallPrompt, install, isInstalled, isIOS, subscribe } from "../utils/install";
 
 function InstallCard() {
@@ -32,13 +33,8 @@ export default function Settings() {
     <div className="max-w-2xl">
       <PageHeader title="Settings" back="/more" />
       <div className="space-y-4">
-        <Card className="flex items-center justify-between">
-          <h2 className="font-semibold">Dark mode</h2>
-          <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" onClick={toggle}
-            className={`h-8 w-14 rounded-full p-1 transition-colors ${dark ? "bg-accent" : "bg-muted"}`}>
-            <span className={`block size-6 rounded-full bg-white transition-transform ${dark ? "translate-x-6" : ""}`} />
-          </button>
-        </Card>
+        <Card className="!py-3"><Switch label="Dark mode" on={dark} onToggle={toggle} /></Card>
+        <NotificationSettings />
         <InstallCard />
         <Card>
           <h2 className="font-semibold">Privacy and AI</h2>
@@ -46,6 +42,9 @@ export default function Settings() {
             AI features send data to Google Gemini only when you use them: the assistant and insights send your
             transactions, category suggestions and CSV import send descriptions, and receipt scanning
             sends the photo. Everything else works without AI.
+          </p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Notifications are encrypted, so your browser's push service can't read them. They can show amounts on your lock screen.
           </p>
         </Card>
         <p className="px-1 text-sm text-muted">FinSight, by Piyumi Ranaweera</p>

@@ -13,6 +13,7 @@ import com.piyumi.finsight_backend.entity.User;
 import com.piyumi.finsight_backend.repository.TransactionRepository;
 import com.piyumi.finsight_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,6 +36,7 @@ public class TransactionService {
     private final AccountService accountService;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public List<TransactionResponse> getAll(String email, Integer year, Integer month) {
         List<Transaction> transactions;
@@ -63,6 +65,7 @@ public class TransactionService {
                 .user(user)
                 .build();
         transactionRepository.save(tx);
+        events.publishEvent(new SpendingChanged(email));
         return toResponse(tx);
     }
 
@@ -76,6 +79,7 @@ public class TransactionService {
         tx.setCategory(categoryService.resolve(email, request.categoryId()));
         tx.setAccount(accountService.resolve(email, request.accountId()));
         transactionRepository.save(tx);
+        events.publishEvent(new SpendingChanged(email));
         return toResponse(tx);
     }
 

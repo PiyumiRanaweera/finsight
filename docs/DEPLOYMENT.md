@@ -50,6 +50,10 @@ docker compose up -d --build --wait
 
 Open http://localhost (set `HTTP_PORT` if port 80 is taken). Variables already set in your shell override `.env`.
 
+## Notifications
+
+They need HTTPS (or localhost) and no setup: the keys are created in the database on first use. Keep the `push_keys` table when moving databases, or everyone has to turn notifications on again. iPhones support them only after the app is added to the home screen. Reminders are sent while the backend is running, bills from 9:00 to 21:00 and the daily reminder from 20:00 to 22:00, in `APP_TIMEZONE`.
+
 ## On separate hosting platforms
 
 | Part | Settings |

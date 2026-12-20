@@ -105,6 +105,21 @@ export function Segmented({ options, value, onChange, label }) {
   );
 }
 
+export function Switch({ label, text, on, onToggle, disabled }) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-4 py-2">
+      <span>
+        <span className="block text-[15px] font-medium">{label}</span>
+        {text && <span className="block text-sm text-muted">{text}</span>}
+      </span>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} disabled={disabled}
+        className={`h-8 w-14 shrink-0 rounded-full p-1 transition-colors disabled:opacity-40 ${on ? "bg-accent" : "bg-muted"}`}>
+        <span className={`block size-6 rounded-full bg-white transition-transform ${on ? "translate-x-6" : ""}`} />
+      </button>
+    </div>
+  );
+}
+
 let openSheets = 0;
 
 /** Slides up from the bottom on phones, and is a centred dialog on larger screens. */

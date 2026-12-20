@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.piyumi.finsight_backend.dto.ChangePasswordRequest;
 import com.piyumi.finsight_backend.dto.UpdateProfileRequest;
 import com.piyumi.finsight_backend.entity.User;
+import com.piyumi.finsight_backend.repository.PushSubscriptionRepository;
 import com.piyumi.finsight_backend.repository.TransactionRepository;
 import com.piyumi.finsight_backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class UserService {
     private final TransactionRepository transactionRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthService authService;
+    private final PushSubscriptionRepository pushSubscriptionRepository;
 
     public Map<String, Object> getProfile(String email) {
         User user = userRepository.findByEmail(email).orElseThrow();
@@ -58,6 +60,7 @@ public class UserService {
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        pushSubscriptionRepository.deleteAllForUser(user.getId()); // this device connects again by itself
         return authService.replaceAllSessions(user);
     }
 }
