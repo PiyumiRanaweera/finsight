@@ -1,6 +1,6 @@
 // Lets the app open without a connection. Only the app's own code is stored:
 // API responses hold financial data and are never cached.
-const CACHE = "finsight-v1";
+const CACHE = "finsight-v2"; // raise this when the icons change: their file names stay the same
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add("/")).then(() => self.skipWaiting()));
