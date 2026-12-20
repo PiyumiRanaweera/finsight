@@ -13,7 +13,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
-import com.piyumi.finsight_backend.service.RefreshTokenService;
 
 import java.util.Optional;
 
@@ -41,6 +40,9 @@ class AuthServiceTest {
 
     @Mock
     private RefreshTokenService refreshTokenService;
+
+    @Mock
+    private CategoryService categoryService;
 
     // ---------- register ----------
 

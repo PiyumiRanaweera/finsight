@@ -1,5 +1,6 @@
 package com.piyumi.finsight_backend.controller;
 
+import com.piyumi.finsight_backend.dto.RefreshRequest;
 import com.piyumi.finsight_backend.dto.AuthResponse;
 import com.piyumi.finsight_backend.dto.LoginRequest;
 import com.piyumi.finsight_backend.dto.RegisterRequest;
@@ -30,13 +31,13 @@ public class AuthController {
     }
 
     @PostMapping("/refresh")
-    public ResponseEntity<AuthResponse> refresh(@RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(authService.refresh(body.get("refreshToken")));
+    public ResponseEntity<AuthResponse> refresh(@RequestBody RefreshRequest request) {
+        return ResponseEntity.ok(authService.refresh(request.refreshToken()));
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(Authentication auth) {
-        authService.logout(auth.getName());
+    public ResponseEntity<Void> logout(@RequestBody RefreshRequest request) {
+        authService.logout(request.refreshToken());
         return ResponseEntity.noContent().build();
     }
 }

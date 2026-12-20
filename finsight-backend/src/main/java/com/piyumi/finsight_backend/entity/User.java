@@ -3,6 +3,7 @@ package com.piyumi.finsight_backend.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -26,6 +27,9 @@ public class User {
 
     @Column(nullable = false)
     private String fullName;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal monthlyBudget; // for all spending; null = not set
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

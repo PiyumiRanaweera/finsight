@@ -1,130 +1,112 @@
-import { useEffect, useState } from "react";
-import toast from "react-hot-toast";
+import { useState } from "react";
+import toast from "../utils/toast";
+import { LogOut } from "lucide-react";
 import client from "../api/client";
 import { errorMessage, fieldErrors } from "../api/errors";
+import { PasswordInput } from "../components/AuthShell";
+import ErrorState from "../components/ErrorState";
+import { Button, Card, Field, PageHeader, Skeleton } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
+import { initials } from "../utils/format";
+import { useLoad } from "../utils/useLoad";
 
-export default function Profile() {
-  const { logout } = useAuth();
-  const [profile, setProfile] = useState(null);
-  const [fullName, setFullName] = useState("");
-  const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
-  const [pwErrors, setPwErrors] = useState({});
-  const [savingName, setSavingName] = useState(false);
-  const [savingPw, setSavingPw] = useState(false);
+const fetchProfile = async () => (await client.get("/me")).data;
 
-  useEffect(() => {
-    void (async () => {
-      const { data } = await client.get("/me");
-      setProfile(data);
-      setFullName(data.fullName);
-    })();
-  }, []);
+function NameForm({ current }) {
+  const { updateName } = useAuth();
+  const [fullName, setFullName] = useState(current);
+  const [saving, setSaving] = useState(false);
 
-  const saveName = async (e) => {
+  const save = async (e) => {
     e.preventDefault();
-    setSavingName(true);
+    setSaving(true);
     try {
       const { data } = await client.put("/me", { fullName });
-      setProfile(data);
-      // update localStorage so the sidebar reflects the change after refresh
-      const saved = JSON.parse(localStorage.getItem("user") ?? "{}");
-      localStorage.setItem("user", JSON.stringify({ ...saved, fullName: data.fullName }));
-      toast.success("Profile updated");
+      updateName(data.fullName);
+      toast.success("Name saved");
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
-      setSavingName(false);
+      setSaving(false);
     }
   };
-
-  const savePassword = async (e) => {
-    e.preventDefault();
-    setPwErrors({});
-    setSavingPw(true);
-    try {
-      await client.post("/me/change-password", pw);
-      toast.success("Password changed 🔒");
-      setPw({ currentPassword: "", newPassword: "" });
-    } catch (err) {
-      const fe = fieldErrors(err);
-      if (Object.keys(fe).length > 0) setPwErrors(fe);
-      else toast.error(errorMessage(err));
-    } finally {
-      setSavingPw(false);
-    }
-  };
-
-  const input = "w-full border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 dark:text-gray-100 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500";
-  const initials = profile?.fullName?.split(" ").map((w) => w[0]).slice(0, 2).join("") ?? "?";
-
-  if (!profile) return <p className="text-gray-400">Loading...</p>;
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
-
-      {/* Identity card */}
-      <div className="bg-gradient-to-br from-violet-600 via-purple-500 to-violet-700 rounded-3xl p-7 text-white flex items-center gap-5 shadow-lg shadow-violet-600/20">
-        <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center text-2xl font-extrabold">
-          {initials}
-        </div>
-        <div className="flex-1">
-          <p className="text-xl font-bold">{profile.fullName}</p>
-          <p className="text-white/70 text-sm">{profile.email}</p>
-        </div>
-        <div className="text-right text-sm">
-          <p className="text-white/70">Member since</p>
-          <p className="font-semibold">{profile.memberSince}</p>
-          <p className="text-white/70 mt-1">{profile.transactionCount} transactions</p>
-        </div>
-      </div>
-
-      {/* Edit name */}
-      <form onSubmit={saveName} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm shadow-gray-200/50 dark:shadow-none p-6 space-y-4">
-        <h2 className="font-bold">Personal details</h2>
-        <div>
-          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Full name</label>
-          <input className={input} value={fullName}
-            onChange={(e) => setFullName(e.target.value)} required />
-        </div>
-        <button disabled={savingName}
-          className="bg-violet-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 cursor-pointer">
-          {savingName ? "Saving..." : "Save changes"}
-        </button>
+    <Card>
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Full name">
+          <input className="input" required maxLength={100} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        </Field>
+        <Button type="submit" className="w-full" disabled={saving || fullName.trim() === ""}>Save name</Button>
       </form>
+    </Card>
+  );
+}
 
-      {/* Change password */}
-      <form onSubmit={savePassword} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm shadow-gray-200/50 dark:shadow-none p-6 space-y-4">
-        <h2 className="font-bold">Change password</h2>
-        <div>
-          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">Current password</label>
-          <input className={input} type="password" value={pw.currentPassword}
-            onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-gray-500 dark:text-gray-400 block mb-1.5">New password</label>
-          <input className={input} type="password" value={pw.newPassword}
-            onChange={(e) => { setPw({ ...pw, newPassword: e.target.value }); setPwErrors({}); }} required />
-          {pwErrors.newPassword && <p className="text-red-500 text-sm mt-1">{pwErrors.newPassword}</p>}
-        </div>
-        <button disabled={savingPw}
-          className="bg-violet-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 cursor-pointer">
-          {savingPw ? "Changing..." : "Change password"}
-        </button>
+function PasswordForm() {
+  const { startSession } = useAuth();
+  const [form, setForm] = useState({ currentPassword: "", newPassword: "" });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      // The server signs out every device and returns a new session for this one
+      const { data } = await client.post("/me/change-password", form);
+      startSession(data);
+      setForm({ currentPassword: "", newPassword: "" });
+      toast.success("Password changed. Other devices are signed out.");
+    } catch (err) {
+      setError(fieldErrors(err).newPassword ?? errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <h2 className="mb-4 font-semibold">Change password</h2>
+      <form onSubmit={save} className="space-y-4">
+        <Field label="Current password">
+          <PasswordInput required autoComplete="current-password" value={form.currentPassword}
+            onChange={(e) => setForm({ ...form, currentPassword: e.target.value })} />
+        </Field>
+        <Field label="New password">
+          <PasswordInput required autoComplete="new-password" value={form.newPassword}
+            onChange={(e) => setForm({ ...form, newPassword: e.target.value })} />
+        </Field>
+        {error && <p role="alert" className="text-sm font-medium text-neg">{error}</p>}
+        <Button type="submit" className="w-full" disabled={saving}>Change password</Button>
       </form>
+    </Card>
+  );
+}
 
-      {/* Danger zone */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm shadow-gray-200/50 dark:shadow-none p-6 flex items-center justify-between">
-        <div>
-          <h2 className="font-bold">Sign out</h2>
-          <p className="text-sm text-gray-400">Log out of FinSight on this device</p>
+export default function Profile() {
+  const { user, logout } = useAuth();
+  const { data: profile, error, reload } = useLoad(fetchProfile);
+
+  return (
+    <div className="max-w-2xl">
+      <PageHeader title="Profile" back="/more" />
+      {error ? <ErrorState message={error} onRetry={reload} /> : !profile ? <Skeleton heights={[110, 170, 260]} /> : (
+        <div className="space-y-4">
+          <Card className="flex items-center gap-4">
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-hero text-lg font-semibold text-white">{initials(user?.fullName)}</span>
+            <div className="min-w-0">
+              <p className="truncate text-lg font-semibold">{user?.fullName}</p>
+              <p className="truncate text-sm text-muted">{profile.email}</p>
+              <p className="text-sm text-muted">{profile.transactionCount} transactions since {profile.memberSince}</p>
+            </div>
+          </Card>
+          <NameForm current={profile.fullName} />
+          <PasswordForm />
+          <Button variant="danger" className="w-full" onClick={logout}><LogOut size={18} /> Log out</Button>
         </div>
-        <button onClick={logout}
-          className="border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-950/50 cursor-pointer">
-          Log out
-        </button>
-      </div>
+      )}
     </div>
   );
 }

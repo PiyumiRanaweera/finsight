@@ -2,6 +2,8 @@ package com.piyumi.finsight_backend.controller;
 
 import com.piyumi.finsight_backend.dto.TransactionRequest;
 import com.piyumi.finsight_backend.dto.TransactionResponse;
+import com.piyumi.finsight_backend.entity.Transaction;
+import com.piyumi.finsight_backend.repository.TransactionRepository.CategoryTotal;
 import com.piyumi.finsight_backend.service.TransactionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +44,15 @@ public class TransactionController {
             @RequestParam int year,
             @RequestParam int month) {
         return ResponseEntity.ok(transactionService.getSummary(auth.getName(), year, month));
+    }
+
+    @GetMapping("/by-category")
+    public List<CategoryTotal> byCategory(
+            Authentication auth,
+            @RequestParam Transaction.Type type,
+            @RequestParam int year,
+            @RequestParam(required = false) Integer month) {
+        return transactionService.getByCategory(auth.getName(), type, year, month);
     }
 
     @GetMapping("/trend")

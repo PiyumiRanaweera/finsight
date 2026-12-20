@@ -12,5 +12,8 @@ public record TransactionResponse(
         String description,
         LocalDate transactionDate,
         Long categoryId,
-        String categoryName
+        String categoryName,
+        String categoryIcon,
+        Long accountId,
+        String accountName
 ) {}

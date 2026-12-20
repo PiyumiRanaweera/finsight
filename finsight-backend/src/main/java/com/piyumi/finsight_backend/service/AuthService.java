@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -20,7 +21,9 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final CategoryService categoryService;
 
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
@@ -31,10 +34,8 @@ public class AuthService {
                 .fullName(request.fullName())
                 .build();
         userRepository.save(user);
-        return new AuthResponse(
-                jwtService.generateToken(user.getEmail()),
-                refreshTokenService.create(user),
-                user.getEmail(), user.getFullName());
+        categoryService.createDefaults(user);
+        return newSession(user);
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -43,22 +44,32 @@ public class AuthService {
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
-        return new AuthResponse(
-                jwtService.generateToken(user.getEmail()),
-                refreshTokenService.create(user),
-                user.getEmail(), user.getFullName());
+        return newSession(user);
     }
 
     public AuthResponse refresh(String refreshTokenValue) {
-        var newToken = refreshTokenService.validateAndRotate(refreshTokenValue);
-        var user = newToken.getUser();
-        return new AuthResponse(
-                jwtService.generateToken(user.getEmail()),
-                newToken.getToken(),
-                user.getEmail(), user.getFullName());
+        var rotated = refreshTokenService.validateAndRotate(refreshTokenValue);
+        return response(rotated.user(), rotated.token());
     }
 
-    public void logout(String email) {
-        refreshTokenService.revokeAll(email);
+    /** Ends one session. Needs only the refresh token, so it works after the access token expired. */
+    public void logout(String refreshTokenValue) {
+        refreshTokenService.revoke(refreshTokenValue);
+    }
+
+    /** Signs out every device, then starts a fresh session for the caller. */
+    @Transactional
+    public AuthResponse replaceAllSessions(User user) {
+        refreshTokenService.revokeAll(user);
+        return newSession(user);
+    }
+
+    private AuthResponse newSession(User user) {
+        return response(user, refreshTokenService.create(user));
+    }
+
+    private AuthResponse response(User user, String refreshToken) {
+        return new AuthResponse(jwtService.generateToken(user.getEmail()), refreshToken,
+                user.getEmail(), user.getFullName());
     }
 }

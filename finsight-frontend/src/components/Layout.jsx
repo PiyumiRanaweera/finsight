@@ -1,94 +1,121 @@
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Outlet, useLocation, useSearchParams } from "react-router-dom";
+import { CalendarDays, ChartColumn, ChartPie, House, Menu, Plus, ReceiptText, Repeat, Settings, Sparkles, Tag, Target, Wallet } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import AiChat from "./AiChat";
+import { initials } from "../utils/format";
+import ErrorBoundary from "./ErrorBoundary";
+import { Logo } from "./icons";
+import { thisMonth } from "./MonthStepper";
+import TransactionSheet from "./TransactionSheet";
+import { Button } from "./ui";
 
-const NAV = [
-  { path: "/", label: "Dashboard", icon: "📊" },
-  { path: "/transactions", label: "Transactions", icon: "💸" },
-  { path: "/categories", label: "Categories", icon: "🏷️" },
-  { path: "/goals", label: "Goals", icon: "🎯" },
-  { path: "/budgets", label: "Budgets", icon: "💰" },
-  { path: "/settings", label: "Settings", icon: "⚙️" },
+const SIDEBAR = [
+  { path: "/", label: "Home", icon: House },
+  { path: "/transactions", label: "Activity", icon: ReceiptText },
+  { path: "/calendar", label: "Calendar", icon: CalendarDays },
+  { path: "/charts", label: "Charts", icon: ChartColumn },
+  { path: "/budgets", label: "Budgets", icon: ChartPie },
+  { path: "/goals", label: "Goals", icon: Target },
+  { path: "/recurring", label: "Recurring", icon: Repeat },
+  { path: "/accounts", label: "Accounts", icon: Wallet },
+  { path: "/categories", label: "Categories", icon: Tag },
+  { path: "/assistant", label: "Assistant", icon: Sparkles },
+  { path: "/settings", label: "Settings", icon: Settings },
+];
 
+const TABS = [
+  { path: "/", label: "Home", icon: House, covers: ["/"] },
+  { path: "/transactions", label: "Activity", icon: ReceiptText, covers: ["/transactions", "/calendar", "/charts"] },
+  null, // the Add button
+  { path: "/budgets", label: "Plan", icon: ChartPie, covers: ["/budgets", "/goals", "/recurring"] },
+  { path: "/more", label: "More", icon: Menu, covers: ["/more", "/accounts", "/categories", "/assistant", "/profile", "/settings"] },
 ];
 
 export default function Layout() {
-  const { user, logout } = useAuth();
-  const location = useLocation();
-  const initials = user?.fullName?.split(" ").map((w) => w[0]).slice(0, 2).join("") ?? "?";
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const [params, setParams] = useSearchParams();
+  // null = closed, or what TransactionSheet starts with: {} = new. ?add=1 comes from the home screen shortcut.
+  const [sheet, setSheet] = useState(() => (params.has("add") ? {} : null));
+  const [version, setVersion] = useState(0); // goes up whenever transactions change, so pages reload
+  const [period, setPeriod] = useState(thisMonth); // shared, so the chosen month follows you between pages
+  const [messages, setMessages] = useState([]); // kept here so the chat survives switching tabs
+
+  useEffect(() => {
+    if (params.has("add")) setParams({}, { replace: true });
+  }, [params, setParams]);
+
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, which React would call as a cleanup
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  const context = {
+    version,
+    changed: () => setVersion((v) => v + 1),
+    openTransaction: (tx = {}) => setSheet(tx),
+    period,
+    setPeriod,
+    messages,
+    setMessages,
+  };
 
   return (
-    <div className="min-h-screen bg-surface dark:bg-gray-900 dark:text-gray-100 lg:flex">
-      {/* Sidebar (desktop) */}
-      <aside className="hidden lg:flex flex-col w-64 shrink-0 bg-white dark:bg-gray-800 border-r border-gray-100 dark:border-gray-700 min-h-screen sticky top-0 p-5">
-        <div className="flex items-center gap-2 px-2 mb-8">
-          <span className="text-2xl">💰</span>
-          <span className="text-xl font-extrabold tracking-tight">FinSight</span>
+    <div className="min-h-dvh lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-card p-5 lg:flex">
+        <div className="mb-7 flex items-center gap-3 px-2">
+          <Logo size={34} />
+          <span className="text-lg font-bold tracking-tight">FinSight</span>
         </div>
+        <Button className="mb-5" onClick={() => setSheet({})}><Plus size={19} /> Add transaction</Button>
+        <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto">
+          {SIDEBAR.map(({ path, label, icon: Icon }) => (
+            <Link key={path} to={path} aria-current={pathname === path ? "page" : undefined}
+              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium ${
+                pathname === path ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-ink"}`}>
+              <Icon size={20} /> {label}
+            </Link>
+          ))}
+        </nav>
+        <Link to="/profile" className="flex items-center gap-3 border-t border-line px-2 pt-4">
+          <span className="grid size-10 place-items-center rounded-full bg-hero text-sm font-semibold text-white">{initials(user?.fullName)}</span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold">{user?.fullName}</span>
+            <span className="block text-xs text-muted">Profile</span>
+          </span>
+        </Link>
+      </aside>
 
-        <nav className="space-y-1 flex-1">
-          {NAV.map((item) => {
-            const active = location.pathname === item.path;
+      <main className="mx-auto w-full min-w-0 max-w-xl px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)] lg:max-w-5xl lg:px-10 lg:py-9">
+        {/* Keyed by page, so moving to another page clears an error */}
+        <ErrorBoundary key={pathname}>
+          <Outlet context={context} />
+        </ErrorBoundary>
+      </main>
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center">
+          {TABS.map((tab) => {
+            if (!tab) {
+              return (
+                <button key="add" type="button" aria-label="Add transaction" onClick={() => setSheet({})}
+                  className="mx-auto grid size-13 place-items-center rounded-2xl bg-accent text-white transition active:scale-95">
+                  <Plus size={26} />
+                </button>
+              );
+            }
+            const active = tab.covers.includes(pathname);
             return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
-                  active
-                    ? "bg-brand-50 text-brand-700 dark:bg-violet-950 dark:text-violet-300"
-                    : "text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-800 dark:hover:text-gray-200"
-                }`}
-              >
-                <span className="text-lg">{item.icon}</span>
-                {item.label}
+              <Link key={tab.path} to={tab.path} aria-current={active ? "page" : undefined}
+                className={`flex h-full flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-accent-ink" : "text-muted"}`}>
+                <tab.icon size={22} strokeWidth={active ? 2.4 : 1.9} /> {tab.label}
               </Link>
             );
           })}
-        </nav>
-
-        {/* User card */}
-        <div className="border-t border-gray-100 dark:border-gray-700 pt-4">
-          <Link
-            to="/profile"
-            className="flex items-center gap-3 rounded-xl p-2 -m-2 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
-          >
-            <div className="w-10 h-10 rounded-xl bg-violet-600 text-white flex items-center justify-center font-bold text-sm">
-              {initials}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold truncate">{user?.fullName}</p>
-              <p className="text-xs text-gray-400">View profile</p>
-            </div>
-          </Link>
         </div>
-      </aside>
+      </nav>
 
-      {/* Mobile top bar */}
-      <header className="lg:hidden bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700 px-4 py-3 flex items-center justify-between sticky top-0 z-10">
-        <span className="font-extrabold">💰 FinSight</span>
-        <div className="flex gap-1">
-          {NAV.map((item) => (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`px-3 py-1.5 rounded-lg text-lg ${
-                location.pathname === item.path ? "bg-brand-50 dark:bg-violet-950" : ""
-              }`}
-              title={item.label}
-            >
-              {item.icon}
-            </Link>
-          ))}
-          <button onClick={logout} className="px-2 text-sm text-red-500 cursor-pointer">⏻</button>
-        </div>
-      </header>
-
-      {/* Main content */}
-      <main className="flex-1 px-6 lg:px-10 py-8 max-w-5xl mx-auto w-full">
-        <Outlet />
-      </main>
-
-      <AiChat />
+      {sheet && <TransactionSheet tx={sheet} onClose={() => setSheet(null)} onSaved={context.changed} />}
     </div>
   );
 }

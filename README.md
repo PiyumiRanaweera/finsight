@@ -2,7 +2,7 @@
 
 ![CI](https://github.com/PiyumiRanaweera/finsight/actions/workflows/ci.yml/badge.svg)
 
-**AI-powered personal finance tracker** — Spring Boot 3, React 18, and Gemini AI, with a full fintech design system and dark mode.
+**AI-powered personal finance tracker** — Spring Boot 3, React 19, and Gemini AI, with a full fintech design system and dark mode.
 
 Applies enterprise finance domain knowledge from my ERP internship (double-entry accounting,
 audit-grade systems) to a consumer product, built end-to-end with professional engineering
@@ -11,38 +11,45 @@ practices: full test pyramid, CI/CD with branch protection, and API-first design
 **24 issues shipped across 5 milestones** — every feature followed a real workflow:
 issue → feature branch → PR → CI checks → merge.
 
-![Dashboard](docs/screenshots/dashboard-dark.png)
+| Home | Add | Charts | Calendar |
+|---|---|---|---|
+| ![Home](docs/screenshots/mobile-home.png) | ![Add](docs/screenshots/mobile-add.png) | ![Charts](docs/screenshots/mobile-charts.png) | ![Calendar](docs/screenshots/mobile-calendar.png) |
+
+| Activity | Budgets | Accounts |
+|---|---|---|
+| ![Activity](docs/screenshots/mobile-activity.png) | ![Budgets](docs/screenshots/mobile-budgets.png) | ![Accounts](docs/screenshots/mobile-accounts.png) |
 
 ## ✨ Features
 
-- **Interactive dashboard** — gradient balance hero with live sparkline, carry-over balances across months, category donut chart, 6-month income/expense trend
+- **📱 Installable, phone-first app** — bottom tabs, slide-up sheets and full-screen launch from the home screen; opens offline without storing financial data on the device
+- **Home** — total balance with carry-over across months, monthly budget, top spending and recent activity
+- **📊 Charts** — spending or income by category for any month or year, balance by day, 6-month income/expense comparison
+- **📅 Calendar** — what came in and went out each day; tap a day to see or add its transactions
+- **🏦 Accounts & transfers** — bank, cash, savings, cards and loans with live balances and net worth; transfers never count as income or spending
+- **🔁 Recurring transactions** — rent, bills, subscriptions and salary added automatically on their dates, with pause and end options; catches up after server downtime without adding anything twice
 - **📸 Receipt scanning** — snap a photo, Gemini AI vision extracts amount, merchant, date & category automatically
-- **📄 CSV bank statement import** — upload bank exports with flexible format detection; AI categorizes every transaction in a single batched call
-- **💬 AI chat assistant** — ask questions about your finances ("how much did I spend on groceries?"), answered from your own transaction data with hallucination guardrails
+- **📄 CSV bank statement import** — signed amounts, DR/CR markers or debit/credit columns; duplicates are flagged and every row can be corrected before saving; AI categorizes them all in a single batched call
+- **💬 AI chat assistant** — ask questions about your finances ("how much did I spend on groceries?"), answered from your own transaction data, with totals calculated in code rather than by the model
 - **🤖 AI auto-categorization & monthly insights** — natural-language analysis of spending patterns
-- **Transaction management** — add/edit via modal, friendly date grouping ("Today", "Yesterday"), month filtering, LKR formatting
+- **Transaction management** — pick an icon, enter an amount and save; separate, customizable expense and income categories, friendly date grouping ("Today", "Yesterday"), month filtering and search, LKR formatting
 - **🎯 Savings goals** — targets with progress bars, deadlines, and add-money actions
-- **💰 Budgets with smart projections** — "on pace to exceed by 15%" forecasting based on day-of-month pace, with ON TRACK / AT RISK / OVER states
+- **💰 Budgets with smart projections** — one limit for the whole month plus limits per category; month-end forecasting from your daily pace, without multiplying one-off payments like rent, with ON TRACK / AT RISK / OVER states
 - **👤 Account management** — editable profile, secure password change (current-password verification)
-- **🌙 Dark mode** — full theme system with persistent preference
+- **🌙 Dark mode** — follows the phone's setting until you choose
 - **Polished UX** — toast notifications, inline form validation powered by structured API errors
-
-| Light | Dark |
-|---|---|
-| ![Light](docs/screenshots/dashboard-light.png) | ![Dark](docs/screenshots/dashboard-dark.png) |
 
 ## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Frontend["React 18 + Vite"]
+    subgraph Frontend["React 19 + Vite"]
         UI[Tailwind UI<br/>Dark mode]
         AX[Axios client<br/>JWT + silent refresh]
     end
 
     subgraph Backend["Spring Boot 3 · Java 21"]
         SEC[Spring Security<br/>JWT + rate limiting]
-        API[REST API<br/>~25 endpoints]
+        API[REST API<br/>~45 endpoints]
         ERR[Global exception<br/>handler]
     end
 
@@ -59,8 +66,8 @@ flowchart LR
 ## 🔐 Security
 
 - **JWT authentication** — BCrypt password hashing, stateless sessions, custom auth filter
-- **Refresh token rotation** — 15-minute access tokens; refresh tokens rotate on every use and are revocable server-side; silent client-side renewal via axios interceptor
-- **Rate limiting** — Bucket4j token-bucket on auth endpoints (5 attempts/minute per IP) against brute-force
+- **Refresh token rotation** — 15-minute access tokens; refresh tokens rotate on every use, are stored only as hashes, and are revoked on logout and password change; silent client-side renewal via axios interceptor
+- **Rate limiting** — Bucket4j token-bucket on auth endpoints (5 attempts/minute per IP) against brute-force, and on AI endpoints per user
 - **User-scoped data access** — every query filtered by owner (IDOR protection by design)
 - **Secrets management** — all credentials via environment variables, never committed
 
@@ -68,52 +75,60 @@ flowchart LR
 
 - **Unit tests** — service layer with JUnit 5 + Mockito
 - **Integration tests** — full HTTP flows against real PostgreSQL via **Testcontainers**
-- **CI/CD** — GitHub Actions on every PR (backend build + test, frontend lint + build); branch protection requires green checks to merge
+- **CI/CD** — GitHub Actions on every PR (backend build + test, frontend lint + test + build, and a start-up check of the full Docker stack); branch protection requires green checks to merge
 - **Global exception handling** — consistent `ErrorResponse` contract with per-field validation errors
-- **API documentation** — interactive Swagger UI at `/swagger-ui.html`
+- **API documentation** — interactive Swagger UI at `/swagger-ui.html` (development only)
 - **Health monitoring** — Spring Actuator at `/actuator/health`
-
-![Transactions](docs/screenshots/transactions-dark.png)
-![Goals](docs/screenshots/goals-dark.png)
 
 ## 🛠️ Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Backend | Java 21, Spring Boot 3.5, Spring Security (JWT), Spring Data JPA |
-| Frontend | React 18, Vite, Tailwind CSS 4, Recharts, react-hot-toast |
-| Database | PostgreSQL 16 |
+| Frontend | React 19, Vite, Tailwind CSS 4, Recharts, react-hot-toast |
+| Database | PostgreSQL 16, Flyway migrations |
 | AI | Google Gemini (gemini-2.5-flash — text + vision) |
-| Testing | JUnit 5, Mockito, AssertJ, Testcontainers |
+| Testing | JUnit 5, Mockito, AssertJ, Testcontainers, Vitest, Testing Library |
 | Security | JWT (JJWT), BCrypt, Bucket4j rate limiting |
-| DevOps | GitHub Actions, Docker |
+| DevOps | GitHub Actions, Docker Compose, nginx, Caddy (HTTPS) |
 
 ## 🚀 Getting Started
 
 ### Prerequisites
 Java 21, Node.js 22+, PostgreSQL 16, Docker (for integration tests)
 
-### Setup
+### Quickest: Docker
+
+```bash
+cp .env.example .env   # fill in DB_PASSWORD and JWT_SECRET; GEMINI_API_KEY is optional
+docker compose up -d --build --wait
+```
+
+Open http://localhost. To put it on a server with HTTPS, see the [deployment guide](docs/DEPLOYMENT.md).
+
+### For development
 1. Create a PostgreSQL database named `finsight`
-2. Set environment variables: `DB_PASSWORD`, `JWT_SECRET`, `GEMINI_API_KEY`
+2. Set environment variables: `DB_PASSWORD`, `JWT_SECRET` (at least 32 characters) and, for AI features, `GEMINI_API_KEY`
 3. Backend: `cd finsight-backend && ./mvnw spring-boot:run` → http://localhost:8080
 4. Frontend: `cd finsight-frontend && npm install && npm run dev` → http://localhost:5173
 
-> Default DB port in config is 5433 — adjust `application.properties` if yours differs.
+> The default database is `localhost:5433/finsight`. Set `DB_URL` if yours differs. Tables are created by Flyway on startup.
 
 ### Run tests
 
 ```bash
 cd finsight-backend
 ./mvnw test        # Windows: mvnw test
-```
 
-**17+ tests across two layers:**
+cd ../finsight-frontend
+npm test
+```
 
 | Layer | What's covered | Tools |
 |---|---|---|
-| Unit | AuthService (registration, login, BCrypt hashing, duplicate rejection), CategoryService (user-scoped CRUD, IDOR protection), RateLimitFilter (429 after 5 attempts) | JUnit 5, Mockito, AssertJ |
-| Integration | Full HTTP flows — register → duplicate 409 → protected endpoint 403/200 → category + transaction creation — against a **real PostgreSQL** spun up in Docker | Testcontainers, TestRestTemplate |
+| Unit | Authentication, categories (including protection of other users' data), rate limits, CSV formats, budget projections | JUnit 5, Mockito, AssertJ |
+| Integration | Full HTTP flows against a **real PostgreSQL** with the real migrations: sessions, token rotation, password change, balances, CSV import, data isolation, error responses | Testcontainers, TestRestTemplate |
+| Frontend | Navigation, category deletion, import preview, date handling | Vitest, Testing Library |
 
 > ⚠️ Integration tests require **Docker running** (Testcontainers starts a disposable `postgres:16-alpine` container per run).
 > Unit tests run without Docker.
@@ -121,7 +136,7 @@ cd finsight-backend
 The same suite runs on every pull request via GitHub Actions — `main` is protected and only accepts green builds.
 
 ```bash
-./mvnw test -Dtest='*ServiceTest'   # run only the fast unit tests (no Docker needed)
+./mvnw test -Dtest='*ServiceTest,*ParserTest,*ProjectionTest,*FilterTest'   # only the fast unit tests (no Docker needed)
 ```
 
 ## 🗺️ Roadmap
@@ -138,7 +153,9 @@ The same suite runs on every pull request via GitHub Actions — `main` is prote
 - [x] 6-month spending trend chart
 - [ ] 📅 Calendar view with future pending transactions
 - [ ] Recurring transaction detection
-- [ ] Docker Compose deployment + live demo
+- [x] Docker Compose deployment
+- [ ] Live demo
+- [ ] Password reset by email
 
 ---
 

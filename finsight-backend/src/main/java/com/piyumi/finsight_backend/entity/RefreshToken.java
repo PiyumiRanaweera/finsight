@@ -19,7 +19,7 @@ public class RefreshToken {
     private Long id;
 
     @Column(nullable = false, unique = true)
-    private String token;
+    private String tokenHash; // SHA-256, never the token itself
 
     @Column(nullable = false)
     private Instant expiresAt;

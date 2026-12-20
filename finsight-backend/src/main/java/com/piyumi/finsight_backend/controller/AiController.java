@@ -1,5 +1,9 @@
 package com.piyumi.finsight_backend.controller;
 
+import com.piyumi.finsight_backend.dto.ChatRequest;
+import com.piyumi.finsight_backend.dto.ScanReceiptRequest;
+import com.piyumi.finsight_backend.dto.SuggestCategoryRequest;
+import jakarta.validation.Valid;
 import com.piyumi.finsight_backend.service.AiService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -19,25 +23,23 @@ public class AiController {
     @PostMapping("/suggest-category")
     public ResponseEntity<Map<String, String>> suggestCategory(
             Authentication auth,
-            @RequestBody Map<String, String> body) {
-        String suggestion = aiService.suggestCategory(auth.getName(), body.get("description"));
+            @Valid @RequestBody SuggestCategoryRequest request) {
+        String suggestion = aiService.suggestCategory(auth.getName(), request.description(), request.type());
         return ResponseEntity.ok(Map.of("category", suggestion != null ? suggestion : ""));
     }
 
     @PostMapping("/scan-receipt")
     public ResponseEntity<Map<String, Object>> scanReceipt(
             Authentication auth,
-            @RequestBody Map<String, String> body) {
+            @Valid @RequestBody ScanReceiptRequest request) {
         return ResponseEntity.ok(aiService.scanReceipt(
-                auth.getName(), body.get("image"), body.get("mimeType")));
+                auth.getName(), request.image(), request.mimeType()));
     }
 
     @PostMapping("/chat")
     public ResponseEntity<Map<String, String>> chat(Authentication auth,
-                                                    @RequestBody Map<String, Object> body) {
-        @SuppressWarnings("unchecked")
-        List<Map<String, String>> history = (List<Map<String, String>>) body.get("history");
-        String answer = aiService.chat(auth.getName(), body.get("question").toString(), history);
+                                                    @Valid @RequestBody ChatRequest request) {
+        String answer = aiService.chat(auth.getName(), request.question(), request.history());
         return ResponseEntity.ok(Map.of("answer", answer));
     }
 

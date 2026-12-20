@@ -1,0 +1,36 @@
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+
+    server_tokens off;
+    # Receipt photos are up to 5 MB, about 7 MB once encoded
+    client_max_body_size 10m;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Set here only: a location with its own add_header would lose all of these.
+    # Inline styles are allowed because the toast library injects them.
+    add_header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        # Spring compares this with the browser's Origin; without it, every POST looks cross-origin
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 60s;
+    }
+
+    # File names contain a content hash, so they never change
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    location / {
+        expires -1;
+        try_files $uri /index.html;
+    }
+}

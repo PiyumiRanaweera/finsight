@@ -1,5 +1,9 @@
 package com.piyumi.finsight_backend.controller;
 
+import com.piyumi.finsight_backend.dto.ImportPreviewRequest;
+import com.piyumi.finsight_backend.dto.ImportPreviewResponse;
+import com.piyumi.finsight_backend.dto.ImportConfirmRequest;
+import jakarta.validation.Valid;
 import com.piyumi.finsight_backend.service.CsvImportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,15 +21,15 @@ public class ImportController {
     private final CsvImportService csvImportService;
 
     @PostMapping("/preview")
-    public ResponseEntity<List<Map<String, Object>>> preview(Authentication auth,
-                                                             @RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(csvImportService.preview(auth.getName(), body.get("csv")));
+    public ResponseEntity<ImportPreviewResponse> preview(Authentication auth,
+                                                             @Valid @RequestBody ImportPreviewRequest request) {
+        return ResponseEntity.ok(csvImportService.preview(auth.getName(), request.csv()));
     }
 
     @PostMapping("/confirm")
     public ResponseEntity<Map<String, Integer>> confirm(Authentication auth,
-                                                        @RequestBody Map<String, List<Map<String, Object>>> body) {
-        int saved = csvImportService.importRows(auth.getName(), body.get("rows"));
+                                                        @Valid @RequestBody ImportConfirmRequest request) {
+        int saved = csvImportService.importRows(auth.getName(), request.rows());
         return ResponseEntity.ok(Map.of("imported", saved));
     }
 }
